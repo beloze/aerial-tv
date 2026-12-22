@@ -216,7 +216,8 @@ fun LiveWallpaper(
     var pictureStale by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
     var returning by remember { mutableStateOf<AerialReturn?>(null) }
-    fun smoothReturn() = AerialSettings.smoothAerialReturn && surface != null && AerialFormats.forWallpaper(context) == AerialQuality.Hd
+    fun smoothReturn() = AerialSettings.smoothAerialReturn && AerialFormats.forWallpaper(context) == AerialQuality.Hd &&
+        (if (inWindow) texture != null else surface != null)
 
     fun release() {
         reader.close()
@@ -540,7 +541,10 @@ fun LiveWallpaper(
         withTimeoutOrNull(800L) {
             snapshotFlow { ready && decoderHasFrame || player !== p || !keepNow || inSaver }.first { it }
         } ?: return false
-        fun valid() = eligible() && still.canReveal(ready, decoderHasFrame, surface?.holder?.surface?.isValid == true)
+        fun valid() = eligible() && still.canReveal(
+            ready, decoderHasFrame,
+            if (inWindow) texture?.isAvailable == true else surface?.holder?.surface?.isValid == true,
+        )
         if (!valid()) return false
         // Mirror the stopped film giving way to its picture below. A full moving
         // fade here would hold the still for another 1.2 seconds before motion.
