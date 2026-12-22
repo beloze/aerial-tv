@@ -1966,7 +1966,7 @@ class HomeGuardService : AccessibilityService() {
                 // Over Aerial's screensaver, Home closes it. Not counted toward a double press: an IR
                 // remote's press can come twice (TCL MT5879), and the second opened the recent apps.
                 lastHomeUpAt = if (AerialDream.endForHome()) Long.MIN_VALUE / 2 else event.eventTime
-                goHome()
+                goHome(fromKey = true)
                 closeSystemDialogs()
             }
         }
@@ -2818,7 +2818,7 @@ class HomeGuardService : AccessibilityService() {
         return performGlobalAction(GLOBAL_ACTION_HOME)
     }
 
-    private fun goHome(woke: Boolean = false, reopenBoot: Boolean = false) {
+    private fun goHome(woke: Boolean = false, reopenBoot: Boolean = false, fromKey: Boolean = false) {
         if (!GuardSetup.isUserUnlocked(this)) return
         // Starting an activity can light the screen: on OPPO K9 the TV came back on by itself a few
         // seconds into standby (issue #22). The screen-on check takes over at wake instead.
@@ -2837,7 +2837,15 @@ class HomeGuardService : AccessibilityService() {
         runCatching {
             val intent = MainActivity.bringBackIntent(this).putExtra(MainActivity.EXTRA_WOKE, woke)
                 .putExtra(MainActivity.EXTRA_REOPEN_BOOT, reopenBoot)
-            if (!startPastHomeHold(intent)) startActivity(intent)
+            // Only an explicit Home press on the tested TCL. Leave boot, wake,
+            // recovery and the system Back path entirely to the platform.
+            if (fromKey && Build.DEVICE == "tcl_mt5879_cn" && Build.VERSION.SDK_INT == 30 &&
+                lastWindow?.first != packageName && android.animation.ValueAnimator.areAnimatorsEnabled()) {
+                val options = android.app.ActivityOptions.makeCustomAnimation(
+                    this, app.orchard.tv.R.anim.tcl_home_enter, app.orchard.tv.R.anim.tcl_app_exit,
+                )
+                startActivity(intent, options.toBundle())
+            } else if (!startPastHomeHold(intent)) startActivity(intent)
         }.onFailure { Log.w(TAG, "could not bring Aerial Home to the front", it) }
     }
 

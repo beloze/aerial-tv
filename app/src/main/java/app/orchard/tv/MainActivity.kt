@@ -1254,7 +1254,15 @@ class MainActivity : ComponentActivity() {
         if (HomeGuardService.isStockHome(app.packageName) &&
             HomeGuardService.openStockLauncher(app.packageName) { startStockLauncher(app) }
         ) return
-        val options = bounds?.asFocusedTile()?.let {
+        // Pair ordinary tile launches with the TCL Home transition. Keep source tiles,
+        // shortcuts, settings and launches without a focused tile on their original paths.
+        val options = if (bounds != null && Build.DEVICE == "tcl_mt5879_cn" && Build.VERSION.SDK_INT == 30 &&
+            app.source == null && app.shortcut == null && !SystemProbe.isSettingsApp(this, app.packageName) &&
+            android.animation.ValueAnimator.areAnimatorsEnabled()) {
+            ActivityOptions.makeCustomAnimation(
+                this, R.anim.tcl_app_enter, R.anim.tcl_home_exit,
+            ).toBundle()
+        } else bounds?.asFocusedTile()?.let {
             ActivityOptions.makeScaleUpAnimation(
                 window.decorView, it.left.toInt(), it.top.toInt(), it.width.toInt(), it.height.toInt(),
             ).toBundle().apply {
